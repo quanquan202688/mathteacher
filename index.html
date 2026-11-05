@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html data-page-node-id="fgZqoyTI1mOGnUkvv0Fqun" lang="zh-CN">
+<head data-page-node-id="8Bfuvy9UTGUmINxYy3kEna">
+<script data-page-node-id="4Azw5m2n6eL7aow9Zizglw" src="/page/page_comm/inject.js"></script>
+<meta data-page-node-id="9Ajke6jv78SSeLj0Uq3mjS" charset="UTF-8">
+<meta data-page-node-id="RkqbgN6l0xmKDmnhvM7wZe" content="width=device-width, initial-scale=1.0" name="viewport">
+<title data-page-node-id="6398cWaLdJDoByGPzKyw64" data-pnid-children="mGdO5ucTHW4RqptmzCtcco">多表汇总 · Excel 合并工具</title>
+<style data-page-node-id="u9naOonmClRdJ0W12AfPjq" data-pnid-children="w90XsPsilgKbVhdPWsf2sm">
+  :root{
+    --primary:#2f6fed; --primary-dark:#1d54c4; --primary-light:#eaf1ff;
+    --bg:#f5f7fb; --card:#ffffff; --border:#e3e8f0; --text:#1f2937;
+    --muted:#6b7280; --success:#16a34a; --warn:#f59e0b; --danger:#dc2626;
+    --radius:12px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--text); line-height:1.6; padding:24px 20px 60px;
+  }
+  .wrap{max-width:1240px;margin:0 auto}
+
+  /* 顶部 */
+  header{text-align:center;margin-bottom:26px}
+  header h1{font-size:26px;font-weight:700;letter-spacing:-.3px}
+  header p{color:var(--muted);font-size:14px;margin-top:6px}
+
+  /* 卡片 */
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+        padding:20px 22px;margin-bottom:18px;box-shadow:0 1px 3px rgba(16,24,40,.04)}
+  .card-title{font-size:15px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  .card-title .dot{width:4px;height:16px;background:var(--primary);border-radius:2px}
+  .card-title .sub{font-weight:400;font-size:12.5px;color:var(--muted);margin-left:auto}
+
+  /* 上传区 */
+  .drop{
+    display:block;position:relative;
+    border:2px dashed #c3cfe4;border-radius:var(--radius);padding:34px 20px;text-align:center;
+    cursor:pointer;transition:.18s;background:#fbfcfe;
+  }
+  .drop:hover,.drop.over{border-color:var(--primary);background:var(--primary-light)}
+  /* 透明 input 铺满整块区域，保证任意位置点击都可靠触发 */
+  .drop input[type=file]{
+    position:absolute;left:0;top:0;width:100%;height:100%;
+    opacity:0;cursor:pointer;font-size:0;z-index:5;
+  }
+  .drop.loading{pointer-events:none;opacity:.65}
+  .drop.loading .main::after{content:' 解析中…';color:var(--primary)}
+  .drop .icon{font-size:34px;margin-bottom:8px;pointer-events:none}
+  .drop .main{font-size:15px;font-weight:500;pointer-events:none}
+  .drop .hint{font-size:12.5px;color:var(--muted);margin-top:6px;pointer-events:none}
+  .drop .pick-btn{
+    display:inline-flex;align-items:center;gap:7px;margin-top:14px;
+    padding:11px 26px;border-radius:9px;background:var(--primary);color:#fff;
+    font-size:14.5px;font-weight:600;pointer-events:none;box-shadow:0 2px 8px rgba(47,111,237,.28);
+  }
+  .drop .icon{font-size:34px;margin-bottom:8px}
+  .drop .main{font-size:15px;font-weight:500}
+  .drop .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+
+  /* 按钮 */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    padding:9px 18px;border-radius:8px;border:1px solid var(--border);background:#fff;
+    color:var(--text);font-size:13.5px;font-weight:500;cursor:pointer;transition:.16s;white-space:nowrap;
+  }
+  .btn:hover:not(:disabled){border-color:#b9c6dd;background:#fafbfd}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn-primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn-primary:hover:not(:disabled){background:var(--primary-dark);border-color:var(--primary-dark)}
+  .btn-success{background:var(--success);border-color:var(--success);color:#fff}
+  .btn-success:hover:not(:disabled){filter:brightness(.94)}
+  .btn-sm{padding:5px 11px;font-size:12.5px;border-radius:6px}
+  .btn-ghost{background:transparent;border-color:transparent;color:var(--primary)}
+  .btn-ghost:hover:not(:disabled){background:var(--primary-light);border-color:transparent}
+
+  /* 文件列表 */
+  .file-list{display:flex;flex-direction:column;gap:8px}
+  .file-item{display:flex;align-items:center;gap:12px;padding:11px 14px;background:#fafbfd;
+             border:1px solid var(--border);border-radius:9px;font-size:13.5px}
+  .file-item .fname{font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file-item .meta{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+  .file-item.err{background:#fef2f2;border-color:#fecaca}
+  .file-item.err .fname{color:var(--danger)}
+  .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:500;
+         background:var(--primary-light);color:var(--primary-dark)}
+  .btn-del{border:none;background:transparent;color:#c0c8d6;font-size:13px;padding:4px 8px}
+  .btn-del:hover{color:var(--danger);background:#fef2f2}
+
+  /* 字段区 */
+  .field-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;
+                 padding-bottom:12px;border-bottom:1px dashed var(--border)}
+  .search{flex:1;min-width:150px;padding:7px 12px;border:1px solid var(--border);border-radius:7px;
+          font-size:13px;outline:none;transition:.16s}
+  .search:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(47,111,237,.1)}
+  .counter{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .counter b{color:var(--primary);font-size:14px}
+
+  .field-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:9px;
+              max-height:420px;overflow-y:auto;padding:2px}
+  .field-grid::-webkit-scrollbar{width:8px}
+  .field-grid::-webkit-scrollbar-thumb{background:#d3dbe8;border-radius:4px}
+  .field{
+    display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border:1px solid var(--border);
+    border-radius:9px;cursor:pointer;transition:.15s;background:#fff;user-select:none;
+  }
+  .field:hover{border-color:#b9c6dd;background:#fafbfd}
+  .field.on{border-color:var(--primary);background:var(--primary-light);box-shadow:0 0 0 1px var(--primary) inset}
+  .field input{margin-top:3px;width:15px;height:15px;accent-color:var(--primary);cursor:pointer;flex-shrink:0}
+  .field .fbody{flex:1;min-width:0}
+  .field .fname{font-size:13.5px;font-weight:500;word-break:break-all}
+  .field .fmeta{font-size:11.5px;color:var(--muted);margin-top:3px}
+  .field .aliases{font-size:11px;color:#94a3b8;margin-top:2px;word-break:break-all}
+
+  /* 选项行 */
+  .opts{display:flex;gap:22px;flex-wrap:wrap;align-items:center;font-size:13.5px}
+  .opt{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
+  .opt input{width:15px;height:15px;accent-color:var(--primary);cursor:pointer}
+  .opt input[type=text]{width:112px;padding:5px 9px;border:1px solid var(--border);border-radius:6px;font-size:13px}
+
+  /* 结果 */
+  .stats{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:14px}
+  .stat{display:flex;flex-direction:column}
+  .stat .num{font-size:22px;font-weight:700;color:var(--primary);font-variant-numeric:tabular-nums;line-height:1.3}
+  .stat .lbl{font-size:12.5px;color:var(--muted)}
+
+  .table-wrap{overflow:auto;border:1px solid var(--border);border-radius:9px;max-height:460px}
+  table{border-collapse:separate;border-spacing:0;font-size:13px;width:100%}
+  th,td{padding:9px 13px;border-bottom:1px solid #eef2f7;border-right:1px solid #eef2f7;
+        white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis;text-align:left}
+  th{background:#f7f9fc;font-weight:600;position:sticky;top:0;z-index:2;color:#374151;font-size:12.5px}
+  th:first-child{position:sticky;left:0;z-index:3}
+  tbody tr:hover td{background:#f9fbff}
+  td:first-child{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .empty{text-align:center;color:var(--muted);padding:34px 20px;font-size:13.5px}
+  .toast{position:fixed;top:22px;left:50%;transform:translateX(-50%) translateY(-70px);
+         background:#1f2937;color:#fff;padding:11px 22px;border-radius:9px;font-size:13.5px;
+         opacity:0;transition:.3s;z-index:99;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.16)}
+  .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+  .toast.ok{background:#15803d} .toast.err{background:#b91c1c}
+  .ctx-banner{
+    position:fixed;left:16px;right:16px;top:14px;z-index:98;
+    background:#fff7ed;border:1px solid #fdba74;color:#9a3412;
+    padding:12px 16px;border-radius:10px;font-size:13px;line-height:1.6;
+    box-shadow:0 6px 20px rgba(154,52,18,.12);
+  }
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.35);
+        border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .hidden{display:none !important}
+</style>
+</head>
+<body data-page-node-id="4slBwGkWETBnm6jI6id2Js">
+<div data-page-node-id="Vd0wHiQdcqbK1RWag7dIhO" class="wrap">
+  <header data-page-node-id="iskKgdGhUQb6teT3IJtlk6">
+    <h1 data-page-node-id="zGYUDJfjycL21NMu0klsIY"><!--pnid:IEeygP3gQTLsiQBuNbWG0b-->多表汇总</h1>
+    <p data-page-node-id="JQt8pYOVNrn6duLwmHhTo0"><!--pnid:i2ODpfq1Uq5uYs3KAQKdgY-->导入多个 Excel 表格，勾选需要的字段，一键合并导出</p>
+  </header>
+
+  <!--pnid:oL9yFpo2q1Pgrd70sgg9HD--><!-- 1. 上传 -->
+  <div data-page-node-id="yZKzvdYWCx7mghtioMUxIc" class="card">
+    <div data-page-node-id="pDdc503HH3ZdmQFuVzQ7fM" class="card-title"><span data-page-node-id="UMXiokGixWTwfL5tqJBUts" class="dot"></span><!--pnid:nnjT5m8Fos8jmQ6LIqrPXG-->导入表格<span data-page-node-id="Pk09pa1nNmRYsNO44Fljam" class="sub" id="fileCounter"></span></div>
+    <label data-page-node-id="O8XD84wUjrEDcJhevf4Bwg" class="drop" for="fileInput" id="drop">
+      <input data-page-node-id="1xuNbZyhFIbfNWOmr1z3TH" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" id="fileInput" multiple type="file">
+      <div data-page-node-id="DCLyEDdywLTaoG3krGK3FN" class="icon"><!--pnid:ZCMy5ZnewGONoLmNhBGXJ7-->📊</div>
+      <div data-page-node-id="uwnc7uLXtUPTi8ypU5HSRU" class="main"><!--pnid:auDWh1JhJPqIoombouVF3G-->点击选择表格文件</div>
+      <div data-page-node-id="OOzq6N7WQLf9aJqwakaIRq" class="hint"><!--pnid:jB1Vpbbuvp6mQFQCTMSCV8-->支持 .xlsx / .xls / .csv，可多选；多工作表自动识别</div>
+      <div data-page-node-id="LiaTEwRbsYUB3Oazrd58Hm" class="pick-btn"><!--pnid:a4BaRDN3ZtNWsUKxhMUHri-->📁 选择文件</div>
+    </label>
+    <div data-page-node-id="EaUijBmrbVmbIxHfyw01qn" class="file-list" id="fileList" style="margin-top:14px"></div>
+  </div>
+
+  <!--pnid:mHJ9jX7tuZMHPqzL1yTb95--><!-- 2. 字段选择 -->
+  <div data-page-node-id="21NiY1kgytbazw5PBAaave" class="card hidden" id="fieldCard">
+    <div data-page-node-id="ovOorZiG7v49VmCMG9LLLE" class="card-title">
+      <span data-page-node-id="2jlSAiTn25nsEJjsx9PpTW" class="dot"></span><!--pnid:CGNcTnORTmzRmxrQVKFZCN-->选择字段
+      <span data-page-node-id="7xR4OI5YQ0E4HV7RnZINmM" class="sub"><!--pnid:GS0fX2ebTD0VfdNSV9BXIx-->勾选要保留到汇总表中的列</span>
+    </div>
+    <div data-page-node-id="k93aW7zHHQeKrvD9nRo76q" class="field-toolbar">
+      <input data-page-node-id="CeuCuT66ptPhOKtNm0nbXQ" class="search" id="search" placeholder="搜索字段名…">
+      <button data-page-node-id="NES9CQjkciFQULJt7FUyQl" class="btn btn-sm" id="selAll"><!--pnid:32Ip7cy9k3FSWtimukmG3t-->全选</button>
+      <button data-page-node-id="DkfdgVUZf5dxIhkm0X1cad" class="btn btn-sm" id="selNone"><!--pnid:3XgJPw2MlXYwhElhVUtvNm-->全不选</button>
+      <button data-page-node-id="sndM4YzvSX41YdpljG5ufl" class="btn btn-sm" id="selCommon"><!--pnid:0gT7Fl7xVDYIP0xvgkLJ38-->仅共有字段</button>
+      <span data-page-node-id="WMgDc1neZujxI0V1t1VUVd" class="counter"><!--pnid:gTF0Kxvph3HUvFs1SJKwpQ-->已选 <b data-page-node-id="Mp0BVh3JjrMu8FFbXuP8lb" id="selCount"><!--pnid:7ElZ0G5xbyoZ2LcGRXombq-->0</b><!--pnid:UFaB8TJ5fsvYE6ySUSQEP2--> / <span data-page-node-id="Xl8Zpc7ojkqZyh7TfSMaNS" id="totalCount"><!--pnid:hViu8EeUSahAS5WhWiYE1K-->0</span></span>
+    </div>
+    <div data-page-node-id="Sk2AH2dlK67PKlLPseLFxg" class="field-grid" id="fieldGrid"></div>
+  </div>
+
+  <!--pnid:LRl492pJVSu3uUnrGzQGUf--><!-- 3. 合并选项 -->
+  <div data-page-node-id="2ZfFqz0WIhWtybtK3GQmqo" class="card hidden" id="optCard">
+    <div data-page-node-id="JV6bfBKoo9UlBiGchjQg5e" class="card-title"><span data-page-node-id="Tv6ZN1cDAcR6e7xXRY4UAD" class="dot"></span><!--pnid:VcIuEYKgn9ZCV9KYPs7EF4-->合并选项</div>
+    <div data-page-node-id="NMwDREnYSYYRgbZRV3Mx1w" class="opts">
+      <label data-page-node-id="82OAMyR5NqIiiejo9KIxBn" class="opt"><input data-page-node-id="9OGI8UR2Wu5aeaAO6g3Koc" checked id="optSource" type="checkbox"><!--pnid:ySU78DvbXuLtP7EE8zlrbd--> 添加「数据来源」列</label>
+      <label data-page-node-id="GxRhmoBVKiUl8Gkwk5cWUj" class="opt"><!--pnid:upayrECby7HcW8PqQ8eHsi-->来源列名 <input data-page-node-id="WmJFu9yNRDPrxwytIZCGWZ" id="sourceName" type="text" value="数据来源"></label>
+      <label data-page-node-id="U9BaYDu89OZC7hAWkY6Jrd" class="opt"><input data-page-node-id="6je9P8KFkn0DPsRQJIDnJU" id="optDedup" type="checkbox"><!--pnid:bEVMSMi0KGPfMAhJbpmfX4--> 去除完全重复的行</label>
+      <label data-page-node-id="MqqjlzrlvooiHBHpMlV5i9" class="opt"><!--pnid:DsCHRoMg5gE4TUZ8lKa8dF-->导出格式
+        <select data-page-node-id="bnva1QnMQ04Xco4LCI9kZy" id="optFormat" style="padding:5px 9px; border:1px solid var(--border); border-radius:6px; font-size:13px">
+          <option data-page-node-id="D4vM5DnKSZ3Kp2wUm60Je5" value="xlsx"><!--pnid:Rg7G1Cc83H31uqbUztX9IZ-->Excel (.xlsx)</option>
+          <option data-page-node-id="129vcRjthQNHDkbuxshVUP" value="csv"><!--pnid:keuJW0OnjUSOwDfGlrJH6O-->CSV (.csv)</option>
+        </select>
+      </label>
+      <label data-page-node-id="rj8RC3ZHrgJExWzYkATv4T" class="opt"><input data-page-node-id="eFRn2mlC0tiJfYjY5YV4ve" id="optSplit" type="checkbox"><!--pnid:VgFzsKCb5b8Uuu8o9E341O--> 额外按来源拆分为多个工作表</label>
+    </div>
+    <div data-page-node-id="ooffv4DSPaWGEzBsGyHUX4" class="actions">
+      <button data-page-node-id="BjNKp62nGN3vkhysgdP2CI" class="btn btn-primary" id="btnMerge"><!--pnid:5a33d9i0CP7EIPMS2YVulK-->生成汇总预览</button>
+      <button data-page-node-id="B7KhBYKTqKVGTzLqggcISY" class="btn btn-success" disabled id="btnExport"><!--pnid:wYrtyviT9msNWHxyvU5glX-->导出汇总表</button>
+      <button data-page-node-id="oQWxzVDiNtblBtE4LgOq3s" class="btn" id="btnReset"><!--pnid:wsY4h1wME89j6igm0yMIXJ-->清空重来</button>
+    </div>
+  </div>
+
+  <!--pnid:CJmr2lBPC1S7VDwKPmudHV--><!-- 4. 结果 -->
+  <div data-page-node-id="h0Fls0Mu5tHrgQD4qMkICf" class="card hidden" id="resultCard">
+    <div data-page-node-id="J7qHfV0rFQFbfEsEWKIoDd" class="card-title"><span data-page-node-id="ACUsTzHpXIuMJRmZosFUsJ" class="dot"></span><!--pnid:MxQcRdcnodWDqsQjdfEDuJ-->汇总预览<span data-page-node-id="2EsnLxuNWukoYxe2icLbHj" class="sub" id="previewNote"></span></div>
+    <div data-page-node-id="cxJVko42EHwhPk8P5Xoe6R" class="stats">
+      <div data-page-node-id="o7LkEapOMKKsJyOm8OiffX" class="stat"><span data-page-node-id="2CAgGfHd2P7ZENXbHDmMTp" class="num" id="sRows"><!--pnid:hMCWavHoowpDEr6pW1N85i-->0</span><span data-page-node-id="H4P3NuTiTi8hWTLHrtDqAi" class="lbl"><!--pnid:jrTLg9fnXEy0RaEutYhsfH-->汇总数据行</span></div>
+      <div data-page-node-id="z1c4zAlQWuGkHpDflpIUxY" class="stat"><span data-page-node-id="LnAtFzHpT03yoYb2fnBOHP" class="num" id="sCols"><!--pnid:0MRE3aKFUqUMU1oH9FSkPw-->0</span><span data-page-node-id="mduHGsamhkiNYOXd7gc6ZS" class="lbl"><!--pnid:YBTEPE8HQYmCwkxRMwb1AA-->保留字段数</span></div>
+      <div data-page-node-id="zLcKXsbx1KADN1fhoYmLml" class="stat"><span data-page-node-id="kDeqQ25F20IpgXA3Wcdf4n" class="num" id="sFiles"><!--pnid:1oVtp4lDWmFi7UK4pkxLFY-->0</span><span data-page-node-id="rbwCLFB6FLHiZI9pM2q6cD" class="lbl"><!--pnid:dKOEDnKWO4SUPzKIxfa92U-->来源表格数</span></div>
+    </div>
+    <div data-page-node-id="H0sCEUIA2DqciZ9bgFItTj" class="table-wrap"><table data-page-node-id="wmc1KPCWoC9fflez6E6sIu" id="previewTable"></table></div>
+  </div>
+</div>
+
+<div data-page-node-id="ori0EQvfutR4MEPYyGm16b" class="toast" id="toast"></div>
+<div data-page-node-id="tFnl5C1nKDHxQ4fhR3BLXV" class="ctx-banner hidden" id="ctxBanner"></div>
+
+<script data-page-node-id="ViyocZrtk009fWPr7g5LsS" data-pnid-children="8LrVQQCNoEKl9ENZlCBW2h">
+const $ = s => document.querySelector(s);
+const state = { files: [], fields: [], selected: new Set(), merged: false };
+
+function toast(msg, type=''){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.className = 'toast ' + type, 2600);
+}
+
+/* ---------- 上传 ---------- */
+$('#fileInput').onchange = e => { if (e.target.files.length) handleFiles(e.target.files); };
+
+// 兜底：部分移动端浏览器对 label 关联支持不佳，点击时再主动唤起一次选择框
+// 用时间锁防止与 label 原生行为重复触发（重复打开选择框会互相取消）
+let _pickLock = 0;
+$('#drop').addEventListener('click', e => {
+  const now = Date.now();
+  if (now - _pickLock < 600) return;   // 已在唤起中，忽略
+  _pickLock = now;
+  const input = $('#fileInput');
+  // 若浏览器已因 label 行为打开选择框，这次调用会被忽略，无副作用
+  try { input.click(); } catch (err) { /* 忽略 */ }
+});
+
+['dragenter','dragover'].forEach(ev => $('#drop').addEventListener(ev, e => {
+  e.preventDefault(); $('#drop').classList.add('over');
+}));
+['dragleave','drop'].forEach(ev => $('#drop').addEventListener(ev, e => {
+  e.preventDefault(); $('#drop').classList.remove('over');
+}));
+$('#drop').addEventListener('drop', e => {
+  if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+});
+
+async function handleFiles(fileList){
+  const fd = new FormData();
+  let n = 0;
+  for (const f of fileList){
+    if (/\.(xlsx|xls|csv)$/i.test(f.name)){ fd.append('files', f); n++; }
+  }
+  if (!n){ toast('请选择 Excel 或 CSV 文件', 'err'); return; }
+
+  const isFirstBatch = state.files.length === 0;
+  const prevSelected = new Set(state.selected);
+
+  $('#drop').classList.add('loading');
+  try{
+    const res = await fetch('/api/upload', { method:'POST', body:fd });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || '解析失败');
+
+    state.files = data.files;
+    state.fields = data.fields;
+    state.merged = false;
+
+    // 首批上传：自动勾选出现在多个表格的字段；后续追加：保留用户已有勾选
+    if (isFirstBatch){
+      state.selected = new Set(data.fields.filter(f => f.file_count > 1 || f.field_count > 1).map(f => f.key));
+      if (!state.selected.size) state.selected = new Set(data.fields.map(f => f.key));
+    } else {
+      state.selected = new Set([...prevSelected].filter(k => data.fields.some(f => f.key === k)));
+    }
+
+    renderFiles(data.files, data.total_rows);
+    renderFields();
+    resetDrop();
+    $('#fieldCard').classList.remove('hidden');
+    $('#optCard').classList.remove('hidden');
+    $('#resultCard').classList.add('hidden');
+    $('#btnExport').disabled = true;
+
+    const okCount = data.files.filter(f => !f.error).length;
+    let msg = `已导入 ${okCount} 个文件 · 共 ${data.fields.length} 个字段 · ${data.total_rows} 行`;
+    if (data.parse_errors && data.parse_errors.length){
+      msg = data.parse_errors.map(p => p.filename + ' 解析失败').join('；') + '；其余' + msg;
+      toast(msg, 'err');
+    } else {
+      toast(msg, 'ok');
+    }
+  }catch(err){
+    toast('解析失败：' + err.message, 'err');
+    resetDrop();
+  }
+}
+
+function resetDrop(){
+  $('#drop').classList.remove('loading');
+  $('#fileInput').value = '';
+  updateDropText();
+}
+
+// 依据是否已有文件，切换提示文案
+function updateDropText(){
+  const has = state.files.length > 0;
+  const main = $('#drop .main'), hint = $('#drop .hint'), btn = $('#drop .pick-btn');
+  if (!main) return;
+  main.textContent = has ? '继续添加表格' : '点击选择表格文件';
+  hint.textContent = has
+    ? `当前已导入 ${state.files.length} 个文件，可继续追加`
+    : '支持 .xlsx / .xls / .csv，可多选；多工作表自动识别';
+  if (btn) btn.textContent = has ? '➕ 继续添加文件' : '📁 选择文件';
+}
+
+function fmtSize(b){
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+
+function renderFiles(files, totalRows){
+  const box = $('#fileList');
+  box.innerHTML = '';
+  const okFiles = files.filter(f => !f.error);
+  $('#fileCounter').textContent = okFiles.length ? `共 ${okFiles.length} 个文件 · ${totalRows} 行数据` : '';
+
+  files.forEach(f => {
+    const div = document.createElement('div');
+    div.className = 'file-item' + (f.error ? ' err' : '');
+    if (f.error){
+      div.innerHTML = `<span class="fname">${esc(f.filename)}</span><span class="meta">${esc(f.error)}</span>`;
+    } else {
+      const sheetTxt = f.sheets.map(s => `${s.sheet_name}(${s.row_count}行×${s.col_count}列)`).join('、');
+      div.innerHTML = `<span class="fname">${esc(f.filename)}</span>
+        <span class="meta">${f.sheets.length} 个工作表</span>
+        <span class="badge">${sheetTxt}</span>
+        <button class="btn btn-sm btn-del" data-fid="${esc(f.file_id)}" title="移除该文件">✕</button>`;
+    }
+    box.appendChild(div);
+  });
+
+  box.querySelectorAll('.btn-del').forEach(btn => {
+    btn.onclick = async e => {
+      e.stopPropagation();
+      btn.disabled = true;
+      try{
+        const res = await fetch('/api/remove_file', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({file_id: btn.dataset.fid})
+        });
+        const d = await res.json();
+        if (!d.ok) throw new Error(d.error || '删除失败');
+        state.files = d.files;
+        state.fields = d.fields;
+        state.merged = false;
+        state.selected = new Set([...state.selected].filter(k => d.fields.some(f => f.key === k)));
+        renderFiles(d.files, d.total_rows);
+        renderFields();
+        $('#resultCard').classList.add('hidden');
+        $('#btnExport').disabled = true;
+        if (!d.files.length){
+          $('#fileList').innerHTML = '';
+          $('#fileCounter').textContent = '';
+          $('#fieldCard').classList.add('hidden');
+          $('#optCard').classList.add('hidden');
+        }
+        toast('已移除文件');
+      }catch(err){
+        toast(err.message, 'err');
+        btn.disabled = false;
+      }
+    };
+  });
+}
+
+/* ---------- 字段 ---------- */
+function renderFields(){
+  const kw = $('#search').value.trim().toLowerCase();
+  const grid = $('#fieldGrid');
+  grid.innerHTML = '';
+
+  const list = state.fields.filter(f => {
+    if (!kw) return true;
+    return f.name.toLowerCase().includes(kw) || (f.aliases||[]).some(a => a.toLowerCase().includes(kw));
+  });
+
+  if (!list.length){
+    grid.innerHTML = '<div class="empty">没有匹配的字段</div>';
+  }
+
+  list.forEach(f => {
+    const on = state.selected.has(f.key);
+    const el = document.createElement('div');
+    el.className = 'field' + (on ? ' on' : '');
+    const aliasTxt = f.aliases.length > 1 ? f.aliases.join(' / ') : '';
+    el.innerHTML = `
+      <input type="checkbox" ${on ? 'checked' : ''}>
+      <div class="fbody">
+        <div class="fname">${esc(f.name)}</div>
+        <div class="fmeta">出现在 ${f.field_count} 处 · ${f.file_count} 个文件</div>
+        ${aliasTxt ? `<div class="aliases">别名：${esc(aliasTxt)}</div>` : ''}
+      </div>`;
+    const cb = el.querySelector('input');
+    const toggle = () => {
+      if (state.selected.has(f.key)) state.selected.delete(f.key);
+      else state.selected.add(f.key);
+      el.classList.toggle('on', state.selected.has(f.key));
+      cb.checked = state.selected.has(f.key);
+      updateCounter();
+    };
+    el.onclick = e => { if (e.target !== cb) toggle(); };
+    cb.onclick = e => { e.stopPropagation(); toggle(); };
+    grid.appendChild(el);
+  });
+
+  $('#totalCount').textContent = state.fields.length;
+  updateCounter();
+}
+
+function updateCounter(){
+  $('#selCount').textContent = state.selected.size;
+  $('#btnMerge').disabled = state.selected.size === 0;
+}
+
+$('#search').oninput = () => renderFields();
+
+$('#selAll').onclick = () => { state.fields.forEach(f => state.selected.add(f.key)); renderFields(); };
+$('#selNone').onclick = () => { state.selected.clear(); renderFields(); };
+$('#selCommon').onclick = () => {
+  const total = state.files.filter(f => !f.error).length;
+  state.selected = new Set(state.fields.filter(f => f.file_count >= total && total > 0).map(f => f.key));
+  if (!state.selected.size){
+    state.selected = new Set(state.fields.filter(f => f.field_count > 1).map(f => f.key));
+    toast('没有完全共有的字段，已选中出现 2 次以上的字段');
+  }
+  renderFields();
+};
+
+/* ---------- 合并 ---------- */
+function mergeOpts(){
+  return {
+    fields: [...state.selected],
+    add_source: $('#optSource').checked,
+    source_col: $('#sourceName').value.trim() || '数据来源',
+    dedup: $('#optDedup').checked,
+    format: $('#optFormat').value,
+    split_by_source: $('#optSplit').checked
+  };
+}
+
+$('#btnMerge').onclick = async () => {
+  const btn = $('#btnMerge');
+  const old = btn.textContent;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 处理中…';
+  try{
+    const res = await fetch('/api/merge', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(mergeOpts())
+    });
+    const d = await res.json();
+    if (!d.ok) throw new Error(d.error || '合并失败');
+    renderResult(d);
+    state.merged = true;
+    $('#btnExport').disabled = false;
+    toast(`汇总完成：${d.row_count} 行 × ${d.col_count} 列`, 'ok');
+  }catch(err){
+    toast(err.message, 'err');
+  }finally{
+    btn.textContent = old; btn.disabled = false;
+  }
+};
+
+function renderResult(d){
+  $('#resultCard').classList.remove('hidden');
+  $('#sRows').textContent = d.row_count.toLocaleString();
+  $('#sCols').textContent = d.col_count;
+  $('#sFiles').textContent = state.files.filter(f => !f.error).length;
+  $('#previewNote').textContent = d.row_count > d.preview.length
+    ? `仅显示前 ${d.preview.length} 行，导出包含全部 ${d.row_count} 行`
+    : '已显示全部数据';
+
+  const tbl = $('#previewTable');
+  const th = d.columns.map(c => `<th>${esc(c)}</th>`).join('');
+  const rows = d.preview.map((r, i) =>
+    `<tr><td>${i+1}</td>${r.map(v => `<td title="${esc(v)}">${esc(v)}</td>`).join('')}</tr>`
+  ).join('');
+  tbl.innerHTML = `<thead><tr><th>#</th>${th}</tr></thead><tbody>${rows}</tbody>`;
+  $('#resultCard').scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+/* ---------- 导出 ---------- */
+$('#btnExport').onclick = async () => {
+  const btn = $('#btnExport');
+  const old = btn.textContent;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 生成中…';
+  try{
+    const res = await fetch('/api/export', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(mergeOpts())
+    });
+    if (!res.ok){
+      let msg = '导出失败';
+      try{ const j = await res.json(); msg = j.error || msg; }catch(e){}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    const cd = res.headers.get('Content-Disposition') || '';
+    const m = cd.match(/filename\*?=(?:UTF-8'')?["']?([^"';\n]+)/i);
+    const fname = m ? decodeURIComponent(m[1]) : '汇总结果.xlsx';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fname;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('已开始下载：' + fname, 'ok');
+  }catch(err){
+    toast(err.message, 'err');
+  }finally{
+    btn.textContent = old; btn.disabled = false;
+  }
+};
+
+/* ---------- 重置 ---------- */
+$('#btnReset').onclick = async () => {
+  await fetch('/api/reset', { method:'POST' });
+  state.files = []; state.fields = []; state.selected.clear(); state.merged = false;
+  $('#fileList').innerHTML = '';
+  $('#fieldGrid').innerHTML = '';
+  $('#fileCounter').textContent = '';
+  ['#fieldCard','#optCard','#resultCard'].forEach(s => $(s).classList.add('hidden'));
+  $('#btnExport').disabled = true;
+  toast('已清空，可重新上传');
+};
+
+function esc(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+/* ---------- 页面加载：恢复服务端已有的导入状态 ---------- */
+(async function restoreState(){
+  let ok = false;
+  try{
+    const res = await fetch('/api/state');
+    const d = await res.json();
+    if (!d.ok){ ok = true; return; }
+    ok = true;
+    if (!d.files || !d.files.length) return;
+    state.files = d.files;
+    state.fields = d.fields;
+    state.selected = new Set(d.fields.map(f => f.key));   // 恢复时默认全选
+    renderFiles(d.files, d.total_rows);
+    renderFields();
+    $('#fieldCard').classList.remove('hidden');
+    $('#optCard').classList.remove('hidden');
+    updateDropText();
+    toast(`已恢复 ${d.files.length} 个文件 · ${d.fields.length} 个字段，请勾选后生成汇总`, 'ok');
+  }catch(e){ /* 网络失败，走下方检测提示 */ }
+
+  // 无法连接后端：大概率是打开了静态文件预览而非在线应用
+  if (!ok){
+    const b = $('#ctxBanner');
+    b.classList.remove('hidden');
+    b.innerHTML = '⚠️ <b>当前打开的是表格工具的源代码文件，不是在线应用，因此无法使用。</b><br>' +
+      '请关闭本页，回到与我的对话窗口，点击我最新一条消息里的 <b>「多表汇总」应用预览卡片</b> 打开可交互版本。' +
+      '<span style="display:block;margin-top:6px;color:#b45309">（若看不到预览卡片，直接回复我"重新打开应用"即可）</span>';
+    document.body.scrollTop = 0;
+  }
+})();
+</script>
+</body>
+</html>
