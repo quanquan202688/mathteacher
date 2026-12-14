@@ -257,12 +257,31 @@ function toast(msg) {
   t.textContent = msg;
   t.style.display = 'block';
   clearTimeout(t._timer);
-  t._timer = setTimeout(() => t.style.display = 'none', 3500);
+  t._timer = setTimeout(() => t.style.display = 'none', 4000);
 }
 
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, s => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[s]));
+}
+
+// CDN 正常时使用 marked；失败时使用简单转换
 function renderMd(text) {
-  if (window.marked) return marked.parse(text);
-  return '<pre>' + escapeHtml(text) + '</pre>';
+  if (window.marked) {
+    return marked.parse(text);
+  }
+
+  let html = escapeHtml(text);
+  html = html
+    .replace(/^### (.*)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.*)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.*)$/gm, '<h1>$1</h1>')
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+    .replace(/`(.*?)`/g, '<code>$1</code>')
+    .replace(/\n/g, '<br>');
+  return html;
 }
 
 $('demoBtn').onclick = () => {
@@ -309,12 +328,6 @@ $('splitMode').onchange = () => {
     render();
   }
 };
-
-function cleanBlock(block) {
-  return block
-    .replace(/^#{1,6}\s*(第?\d+[.、)．]?\s*)?/, '')
-    .trim();
-}
 
 function splitQuestions(md, mode) {
   const lines = md.replace(/\r/g, '').split('\n');
@@ -422,12 +435,6 @@ function getTitle(q, i) {
   return clean.length > 30 ? `第 ${i + 1} 题` : clean || `第 ${i + 1} 题`;
 }
 
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, s => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[s]));
-}
-
 function checkedIndexes() {
   return [...document.querySelectorAll('.q-check')]
     .map((el, i) => el.checked ? i : null)
@@ -497,22 +504,16 @@ function buildExportHtml(indexes) {
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${escapeHtml(title)}</title>
 <style>
-body{font-family:-apple-system,sans-serif;padding:24px;line-height:1.7}
-img{max-width:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;line-height:1.7}
+img{max-width:100%;height:auto}
 .print-q{margin-bottom:18px;page-break-inside:avoid}
 @page{size:A4;margin:18mm}
 </style>
 </head>
 <body>${body}
-<script>
-window.onload=function(){
-  setTimeout(function(){
-    window.print();
-  },500);
-};
-<\/script>
 </body>
 </html>`;
 }
@@ -523,10 +524,6 @@ $('exportBtn').onclick = async () => {
   if (!indexes.length) {
     toast('请先勾选题目');
     return;
-  }
-
-  if (!window.marked) {
-    toast('Markdown 库未加载，请检查网络后刷新');
   }
 
   const title = $('titleInput').value.trim() || '精选题目';
@@ -540,42 +537,28 @@ $('exportBtn').onclick = async () => {
     area.appendChild(div);
   });
 
+  toast(`正在准备 ${indexes.length} 道题……`);
   await waitImages(area);
 
-  const html = buildExportHtml(indexes);
-
-  // 优先尝试当前页面打印
+  // 优先在当前页面打印
   try {
     window.print();
-    toast('如果没有弹出打印窗口，请使用“在浏览器打开”');
+    toast('若没有打印窗口，请使用浏览器菜单中的“打印”');
   } catch (err) {
-    toast('当前环境不支持直接打印');
+    toast('当前浏览器不支持直接打印');
   }
 
-  // 尝试新窗口
-  let win = null;
-  try {
-    win = window.open('', '_blank');
-  } catch (err) {
-    win = null;
-  }
-
-  if (win) {
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-  } else {
-    toast('未打开新窗口，可下载 HTML 后打印');
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = '导出题目.html';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  // 同时准备可下载的 HTML
+  const html = buildExportHtml(indexes);
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '导出题目.html';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 </script>
 
