@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>题库选题导出 PDF</title>
+<title>题库选题导出 Markdown</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@11/marked.min.js"></script>
 <style>
   * { box-sizing: border-box; }
@@ -154,7 +154,6 @@
     padding: 13px;
     font-size: 17px;
   }
-  #printArea { display: none; }
   #toast {
     position: fixed;
     left: 50%;
@@ -168,33 +167,12 @@
     z-index: 99;
     max-width: 90%;
   }
-
-  @media print {
-    body * { visibility: hidden !important; }
-    #printArea, #printArea * { visibility: visible !important; }
-    #printArea {
-      display: block !important;
-      padding: 0;
-    }
-    .print-title {
-      text-align: center;
-      font-size: 22px;
-      margin-bottom: 18px;
-    }
-    .print-q {
-      page-break-inside: avoid;
-      margin-bottom: 18px;
-      line-height: 1.7;
-    }
-    .print-q img { max-width: 100%; }
-    @page { size: A4; margin: 18mm; }
-  }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>题库选题 · 导出 PDF</h1>
+  <h1>题库选题 · 导出 Markdown</h1>
 </header>
 
 <div class="wrap">
@@ -237,10 +215,9 @@
 
 <div class="bottom-bar">
   <div id="count">0 题已选 · 共 0 题</div>
-  <button id="exportBtn">导出 PDF</button>
+  <button id="exportBtn">导出 Markdown</button>
 </div>
 
-<div id="printArea"></div>
 <div id="toast" style="display:none"></div>
 
 <script>
@@ -266,11 +243,8 @@ function escapeHtml(str) {
   }[s]));
 }
 
-// CDN 正常时使用 marked；失败时使用简单转换
 function renderMd(text) {
-  if (window.marked) {
-    return marked.parse(text);
-  }
+  if (window.marked) return marked.parse(text);
 
   let html = escapeHtml(text);
   html = html
@@ -480,45 +454,11 @@ $('collapseAll').onclick = () => {
   });
 };
 
-async function waitImages(root) {
-  const imgs = [...root.querySelectorAll('img')];
-  await Promise.all(imgs.map(img => {
-    if (img.complete) return Promise.resolve();
-    return new Promise(resolve => {
-      img.onload = resolve;
-      img.onerror = resolve;
-      setTimeout(resolve, 2000);
-    });
-  }));
+function safeFileName(name) {
+  return name.replace(/[\\/:*?"<>|]/g, '_').trim() || '精选题目';
 }
 
-function buildExportHtml(indexes) {
-  const title = $('titleInput').value.trim() || '精选题目';
-  let body = `<h1 style="text-align:center">${escapeHtml(title)}</h1>`;
-
-  indexes.forEach((idx, n) => {
-    body += `<div class="print-q"><strong>${n + 1}.</strong> ${renderMd(questions[idx])}</div>`;
-  });
-
-  return `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${escapeHtml(title)}</title>
-<style>
-body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;line-height:1.7}
-img{max-width:100%;height:auto}
-.print-q{margin-bottom:18px;page-break-inside:avoid}
-@page{size:A4;margin:18mm}
-</style>
-</head>
-<body>${body}
-</body>
-</html>`;
-}
-
-$('exportBtn').onclick = async () => {
+$('exportBtn').onclick = () => {
   const indexes = checkedIndexes();
 
   if (!indexes.length) {
@@ -527,38 +467,28 @@ $('exportBtn').onclick = async () => {
   }
 
   const title = $('titleInput').value.trim() || '精选题目';
-  const area = $('printArea');
-  area.innerHTML = `<div class="print-title">${escapeHtml(title)}</div>`;
+  const parts = [`# ${title}\n`];
 
   indexes.forEach((idx, n) => {
-    const div = document.createElement('div');
-    div.className = 'print-q';
-    div.innerHTML = `<strong>${n + 1}.</strong> ${renderMd(questions[idx])}`;
-    area.appendChild(div);
+    const text = questions[idx].trim();
+    parts.push(`## ${n + 1}.\n\n${text}\n`);
   });
 
-  toast(`正在准备 ${indexes.length} 道题……`);
-  await waitImages(area);
-
-  // 优先在当前页面打印
-  try {
-    window.print();
-    toast('若没有打印窗口，请使用浏览器菜单中的“打印”');
-  } catch (err) {
-    toast('当前浏览器不支持直接打印');
-  }
-
-  // 同时准备可下载的 HTML
-  const html = buildExportHtml(indexes);
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const mdContent = parts.join('\n');
+  const blob = new Blob([mdContent], {
+    type: 'text/markdown;charset=utf-8'
+  });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
+
   a.href = url;
-  a.download = '导出题目.html';
+  a.download = safeFileName(title) + '.md';
   document.body.appendChild(a);
   a.click();
   a.remove();
+
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`已导出 ${indexes.length} 道题（Markdown）`);
 };
 </script>
 
