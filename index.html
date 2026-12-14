@@ -61,16 +61,27 @@ textarea{width:100%;min-height:150px;border:0;border-top:1px solid var(--line);p
 .q-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:10px;cursor:pointer;transition:.16s}
 .q-card.on{border-color:var(--accent);background:#fcfcff;box-shadow:0 0 0 2px rgba(79,70,229,.10)}
 .q-top{display:flex;align-items:flex-start;gap:10px}
-.q-check{width:20px;height:20px;flex:none;border-radius:6px;border:1.5px solid #ccd1e0;background:#fff;display:flex;align-items:center;justify-content:center;margin-top:1px;transition:.15s}
+.q-check{position:relative;width:20px;height:20px;flex:none;border-radius:6px;border:1.5px solid #ccd1e0;background:#fff;display:flex;align-items:center;justify-content:center;margin-top:1px;transition:.15s}
 .q-card.on .q-check{background:var(--accent);border-color:var(--accent)}
 .q-check::after{content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px);opacity:0;transition:.15s}
 .q-card.on .q-check::after{opacity:1}
+.q-check::before{content:"";position:absolute;inset:-12px;border-radius:10px}
 .q-title{font-size:14.5px;font-weight:500;flex:1;word-break:break-word;line-height:1.5}
 .q-no{font-size:12px;color:#a3a9bb;font-variant-numeric:tabular-nums;margin-right:5px}
 .q-body{margin:8px 0 0 30px;font-size:13px;color:#4b5162;line-height:1.7;max-height:4.6em;overflow:hidden;position:relative;word-break:break-word}
 .q-body::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.6em;background:linear-gradient(rgba(255,255,255,0),#fff)}
 .q-body p{margin:0 0 4px}
 .q-body img{max-width:100%;border-radius:6px}
+.q-more{flex:none;font-size:12px;color:var(--accent);background:#f1f2fd;border-radius:999px;padding:3px 9px;white-space:nowrap;line-height:1.4}
+.q-card.open .q-body{display:none}
+.q-full{margin:10px 0 0 30px;padding-top:10px;border-top:1px dashed #e3e5ee;font-size:14px;line-height:1.8;color:#2c3140;word-break:break-word}
+.q-full[hidden]{display:none}
+.q-full p{margin:0 0 8px}
+.q-full img{max-width:100%;border-radius:6px}
+.q-full table{border-collapse:collapse;width:100%;font-size:.94em}
+.q-full th,.q-full td{border:1px solid #d7dae4;padding:5px 8px}
+.q-full pre{white-space:pre-wrap;word-break:break-word;background:#f6f7fb;padding:8px;border-radius:8px}
+.q-full hr{border:0;border-top:1px dashed #e3e5ee;margin:10px 0}
 .empty{text-align:center;padding:34px 10px;color:#9aa1b3;font-size:13.5px;line-height:1.9}
 .empty b{display:block;font-size:26px;margin-bottom:8px;opacity:.5}
 .field{margin-bottom:12px}
@@ -176,7 +187,7 @@ select.input{appearance:none;background-image:url("data:image/svg+xml;charset=ut
         <button class="btn ghost small" id="selNone">清空</button>
       </div>
     </div>
-    <p class="hint" style="margin-bottom:10px">点题目卡片可切换勾选，勾上的才会导出。</p>
+    <p class="hint" style="margin-bottom:10px">点左侧方框勾选（选中即展开整道题），点卡片其他位置可展开/收起全貌。</p>
     <div id="qList"></div>
   </section>
 
@@ -238,7 +249,7 @@ select.input{appearance:none;background-image:url("data:image/svg+xml;charset=ut
 (function(){
   'use strict';
 
-  var state = { rule:'auto', docs:[], selected:{}, autoTitle:'' };
+  var state = { rule:'auto', docs:[], selected:{}, expanded:{}, autoTitle:'' };
   var docSeq = 0;
   var nameSeq = {};
   var $ = function(id){ return document.getElementById(id); };
@@ -564,18 +575,29 @@ select.input{appearance:none;background-image:url("data:image/svg+xml;charset=ut
         var bodySrc = ls.length > 1 ? ls.slice(1).join('\n') : '';
         var preview = bodySrc.length > 320 ? cutSafe(bodySrc, 320) : bodySrc;
         if(preview.indexOf('\n') > -1) preview = preview.split('\n').slice(0,6).join('\n');
-        html += '<div class="q-card' + (state.selected[q.id] ? ' on' : '') + '" data-id="' + q.id + '">' +
+        var open = !!state.expanded[q.id];
+        html += '<div class="q-card' + (state.selected[q.id] ? ' on' : '') + (open ? ' open' : '') +
+                '" data-id="' + q.id + '">' +
                   '<div class="q-top">' +
                     '<span class="q-check"></span>' +
                     '<span class="q-title"><span class="q-no">' + (i+1) + '</span>' + esc(q.title) + '</span>' +
+                    '<span class="q-more">' + (open ? '收起' : '展开') + '</span>' +
                   '</div>' +
                   (preview.trim() ? '<div class="q-body">' + md2html(preview) + '</div>' : '') +
+                  '<div class="q-full" hidden></div>' +
                 '</div>';
       });
       html += '</div>';
     });
     list.innerHTML = html;
     if(total <= 120) typeset(list);
+
+    // 已展开的题目：渲染完整内容
+    Object.keys(state.expanded).forEach(function(id){
+      if(!state.expanded[id]) return;
+      var box = list.querySelector('.q-card[data-id="' + id + '"] .q-full');
+      if(box) fillFull(box, id);
+    });
   }
 
   /* ---- 导入 ---- */
@@ -720,15 +742,61 @@ select.input{appearance:none;background-image:url("data:image/svg+xml;charset=ut
     var card = e.target.closest('.q-card');
     if(!card) return;
     var id = card.getAttribute('data-id');
-    if(state.selected[id]) delete state.selected[id];
-    else state.selected[id] = true;
-    card.classList.toggle('on');
+
+    // 点勾选框：选择/取消，选中时自动展开整道题
+    if(e.target.closest('.q-check')){
+      if(state.selected[id]){ delete state.selected[id]; state.expanded[id] = false; }
+      else { state.selected[id] = true; state.expanded[id] = true; }
+      card.classList.toggle('on', !!state.selected[id]);
+      setOpen(card, !!state.expanded[id]);
+      refreshCount();
+      return;
+    }
+
+    // 点卡片其它位置：展开 / 收起，不改变选择
+    toggleOpen(card, id);
+  });
+
+  function setOpen(card, open){
+    card.classList.toggle('open', open);
+    var more = card.querySelector('.q-more');
+    if(more) more.textContent = open ? '收起' : '展开';
+    var box = card.querySelector('.q-full');
+    if(open && box) fillFull(box, card.getAttribute('data-id'));
+    if(box) box.hidden = !open;
+  }
+
+  function toggleOpen(card, id){
+    var open = !card.classList.contains('open');
+    state.expanded[id] = open;
+    setOpen(card, open);
+  }
+
+  function refreshCount(){
     var sel = selCount(), total = allQuestions().length;
     $('countChip').textContent = sel + ' / ' + total;
     $('actionInfo').innerHTML = '<b>' + sel + '</b>题已选 · 共 ' + total + ' 题';
     $('btnMd').disabled = sel === 0;
     $('btnPdf').disabled = sel === 0;
-  });
+  }
+
+  function findQ(id){
+    var found = null;
+    state.docs.forEach(function(d){
+      d.questions.forEach(function(q){ if(q.id === id) found = q; });
+    });
+    return found;
+  }
+
+  // 展开时按需渲染整道题（含公式、图片、表格）
+  function fillFull(box, id){
+    if(box.getAttribute('data-filled') === '1') return;
+    var q = findQ(id);
+    if(!q) return;
+    box.innerHTML = md2html(q.clean);
+    box.setAttribute('data-filled', '1');
+    typeset(box);
+  }
 
   $('selAll').addEventListener('click', function(){
     allQuestions().forEach(function(q){ state.selected[q.id] = true; });
